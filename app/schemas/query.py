@@ -1,3 +1,4 @@
+from datetime import datetime
 from pydantic import BaseModel, Field
 
 
@@ -21,9 +22,11 @@ class QueryRequest(BaseModel):
         description="latitude, example: 55.7558",
     )
 
+
 class QueryResponse(BaseModel):
     result: bool
     message: str = "Query successful"
+
 
 class HistoryItem(BaseModel):
     id: int
@@ -35,6 +38,7 @@ class HistoryItem(BaseModel):
 
     class Config:
         from_attributes = True
+
 
 class HistoryResponse(BaseModel):
     total: int
