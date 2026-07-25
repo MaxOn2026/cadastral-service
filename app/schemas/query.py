@@ -27,6 +27,16 @@ class QueryResponse(BaseModel):
     result: bool
     message: str = "Query successful"
 
+    model_config = {
+        'json_schema_extra': {
+            'example': {
+                'result': True,
+                'message': 'Query successful',
+                'status_code': 200,
+                'detail': None
+            }
+        }
+    }
 
 class HistoryItem(BaseModel):
     id: int
@@ -43,3 +53,22 @@ class HistoryItem(BaseModel):
 class HistoryResponse(BaseModel):
     total: int
     items: list[HistoryItem]
+
+    model_config = {
+        'json_schema_extra': {
+            'example': {
+                'total': 100,
+                'status_code': 200,
+                'items': [
+                    {
+                        "id": 1,
+                        "cadastral_number": "77:01:0001001:1234",
+                        "latitude": 55.7558,
+                        "longitude": 37.6173,
+                        "result": True,
+                        "created_at": "2024-01-01T12:00:00"
+                    }
+                ]
+            }
+        }
+    }
