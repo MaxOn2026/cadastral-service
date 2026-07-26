@@ -2,7 +2,7 @@ from typing import Union
 
 from fastapi import APIRouter, Depends, Query, Response, status
 
-from app.dependencies import get_query_service
+from app.dependencies import get_query_service, get_current_active_user
 from app.schemas.query import HistoryResponse
 from app.schemas.responses import ErrorResponse
 from app.utils.validators import is_valid_cadastral_number
@@ -34,6 +34,7 @@ async def get_history(
         response: Response = None,
         limit: int = Query(100, ge=1, le=1000),
         service = Depends(get_query_service),
+        current_user=Depends(get_current_active_user)
 ) -> Union[HistoryResponse, ErrorResponse]:
     result = await service.get_history()[:limit]
 
@@ -70,6 +71,7 @@ async def get_by_number(
         cadastral_number: str = Query(None),
         limit: int = Query(100, ge=1, le=1000),
         service = Depends(get_query_service),
+        current_user=Depends(get_current_active_user)
 ) -> Union[HistoryResponse, ErrorResponse]:
 
     if is_valid_cadastral_number(cadastral_number)[0]:
