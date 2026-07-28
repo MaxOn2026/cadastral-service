@@ -1,3 +1,9 @@
+"""
+Роутеры для аутентификации.
+
+Содержит эндпоинты для регистрации, входа и получения данных текущего пользователя.
+"""
+
 from typing import Annotated
 from fastapi import APIRouter, Depends, status
 from fastapi.security import OAuth2PasswordRequestForm
@@ -27,6 +33,19 @@ async def register(
         user_data: UserCreate,
         auth_service: AuthService = Depends(get_auth_service),
 ):
+    """
+    Регистрация нового пользователя.
+    
+    Создаёт новую учётную запись с хешированием пароля.
+    Проверяет уникальность username и email.
+    
+    Args:
+        user_data: Данные пользователя для регистрации.
+        auth_service: Сервис аутентификации.
+    
+    Returns:
+        Данные созданного пользователя.
+    """
     return await auth_service.register(user_data)
 
 
@@ -43,6 +62,18 @@ async def login_for_access_token(
         form_data: Annotated[OAuth2PasswordRequestForm, Depends()],
         auth_service: AuthService = Depends(get_auth_service),
 ) -> Token:
+    """
+    Аутентификация пользователя и получение JWT-токена.
+    
+    Использует OAuth2 Password Flow для получения access_token.
+    
+    Args:
+        form_data: Форма с username и password.
+        auth_service: Сервис аутентификации.
+    
+    Returns:
+        JWT-токен для последующих запросов.
+    """
     access_token = await auth_service.authenticate(
         form_data.username,
         form_data.password
@@ -62,4 +93,15 @@ async def login_for_access_token(
 async def read_users_me(
         current_user: Annotated[User, Depends(get_current_active_user)],
 ):
+    """
+    Получение данных текущего авторизованного пользователя.
+    
+    Требует валидный JWT-токен в заголовке Authorization.
+    
+    Args:
+        current_user: Текущий пользователь из токена.
+    
+    Returns:
+        Данные текущего пользователя.
+    """
     return current_user

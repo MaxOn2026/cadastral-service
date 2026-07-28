@@ -1,9 +1,22 @@
+"""
+SQLAlchemy модель для пользователей.
+
+Описывает таблицу users для хранения учётных записей.
+"""
+
 from sqlalchemy import Column, Integer, String, Boolean
 from sqlalchemy.orm import declarative_base, Mapped, mapped_column
 
 Base = declarative_base()
 
+
 class User(Base):
+    """
+    Модель пользователя системы.
+    
+    Таблица: users
+    Хранит учётные данные пользователей для аутентификации.
+    """
     __tablename__ = "users"
 
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)

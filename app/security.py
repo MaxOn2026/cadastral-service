@@ -1,3 +1,10 @@
+"""
+Безопасность: JWT-токены и хеширование паролей.
+
+Предоставляет функции для создания/проверки JWT-токенов
+и хеширования/проверки паролей через Argon2.
+"""
+
 from datetime import datetime, timedelta, timezone
 
 from fastapi.security import OAuth2PasswordBearer
@@ -13,14 +20,43 @@ oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/token")
 
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
+    """
+    Проверяет, соответствует ли пароль хешу.
+    
+    Args:
+        plain_password: Исходный пароль в открытом виде.
+        hashed_password: Хеш пароля (Argon2).
+    
+    Returns:
+        True если пароль совпадает.
+    """
     return pwd_context.verify(plain_password, hashed_password)
 
 
 def get_password_hash(password: str) -> str:
+    """
+    Создаёт хеш пароля через Argon2.
+    
+    Args:
+        password: Пароль в открытом виде.
+    
+    Returns:
+        Строка с хешем пароля.
+    """
     return pwd_context.hash(password)
 
 
 def create_access_token(data: dict, expires_delta: timedelta | None = None) -> str:
+    """
+    Создаёт JWT-токен с указанными данными.
+    
+    Args:
+        data: Словарь с данными для кодирования (обычно {"sub": username}).
+        expires_delta: Опциональное время жизни токена.
+    
+    Returns:
+        Закодированная JWT-строка.
+    """
     to_encode = data.copy()
 
     expire = datetime.now(timezone.utc) + (
@@ -37,6 +73,15 @@ def create_access_token(data: dict, expires_delta: timedelta | None = None) -> s
 
 
 def decode_access_token(token: str) -> TokenData | None:
+    """
+    Декодирует и проверяет JWT-токен.
+    
+    Args:
+        token: JWT-токен для проверки.
+    
+    Returns:
+        TokenData если токен валиден, иначе None.
+    """
     try:
         payload = jwt.decode(
             token,
