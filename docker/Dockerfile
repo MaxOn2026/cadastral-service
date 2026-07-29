@@ -1,10 +1,13 @@
-FROM python:3.14
+FROM python:3.14-slim
 
 WORKDIR /app
 
-# Установка зависимостей
+# Установка uv
+RUN pip install uv
+
+# Копирование и установка зависимостей с кэшированием
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+RUN uv pip install --system --no-cache -r requirements.txt
 
 # Копирование кода
 COPY . .

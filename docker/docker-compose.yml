@@ -3,12 +3,12 @@ version: '3.8'
 services:
   app:
     build:
-      context: ../..
+      context: ..
       dockerfile: docker/Dockerfile
     ports:
       - "8000:8000"
     environment:
-      - DATABASE_URL=postgresql+asyncpg://user:password@db:5432/cadastral
+      - DATABASE_URL=postgresql+asyncpg://postgres:postgres@db:5432/cadastral
     depends_on:
       db:
         condition: service_healthy
@@ -22,11 +22,11 @@ services:
       POSTGRES_PASSWORD: postgres
       POSTGRES_DB: cadastral
     ports:
-      - "5432:5432"
+      - "5433:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U user -d cadastral"]
+      test: ["CMD-SHELL", "pg_isready -U postgres -d cadastral"]
       interval: 5s
       timeout: 5s
       retries: 5
