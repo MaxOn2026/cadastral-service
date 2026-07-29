@@ -30,7 +30,17 @@ router = APIRouter(
         },
         400: {
             "description": "Parameters is not valid",
-            "model": ErrorResponse
+            "model": ErrorResponse,
+            "content": {
+                "application/json": {
+                    "example": {
+                        "error": True,
+                        "message": "Cadastral number is not valid",
+                        "status_code": 400,
+                        "detail": None
+                    }
+                }
+            }
         },
         404: {
             "description": "Records not found",
@@ -68,7 +78,7 @@ async def get_by_number(
             status_code=404
         )
 
-    if result:
+    if cadastral_number and not is_valid_cadastral_number(cadastral_number)[0]:
         response.status_code = status.HTTP_400_BAD_REQUEST
         return ErrorResponse(
             message='Cadastral number is not valid',

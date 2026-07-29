@@ -5,6 +5,7 @@
 """
 
 from fastapi import HTTPException, status
+from sqlalchemy.exc import IntegrityError
 
 from app.models.user import User
 from app.repositories.user_repo import UserRepository
@@ -60,13 +61,18 @@ class AuthService:
         # Хешируем пароль и сохраняем
         hashed_password = get_password_hash(user_data.password)
 
-        user = await self.user_repo.create({
-            "username": user_data.username,
-            "email": user_data.email,
-            "full_name": user_data.full_name,
-            "hashed_password": hashed_password,
-        })
-
+        try:
+            user = await self.user_repo.create({
+                "username": user_data.username,
+                "email": user_data.email,
+                "full_name": user_data.full_name,
+                "hashed_password": hashed_password,
+            })
+        except IntegrityError:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="User already exists"
+            )
         return user
 
     async def authenticate(self, username: str, password: str) -> str:

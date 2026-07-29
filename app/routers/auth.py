@@ -26,7 +26,23 @@ router = APIRouter(
     summary="New user registration",
     responses={
         201: {"description": "User created successfully"},
-        409: {"description": "User already exists"},
+        409: {
+            "description": "User already exists",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "username_exists": {
+                            "summary": "Username already taken",
+                            "value": {"detail": "User already exists"}
+                        },
+                        "email_exists": {
+                            "summary": "Email already registered",
+                            "value": {"detail": "User with this email already exists"}
+                        }
+                    }
+                }
+            }
+        }
     }
 )
 async def register(
@@ -54,8 +70,15 @@ async def register(
     response_model=Token,
     summary="Get JWT token",
     responses={
-        200: {"description": "Токен успешно создан"},
-        401: {"description": "Неверные учётные данные"},
+        200: {"description": "Token created successfully"},
+        401: {
+            "description": "Username or password is incorrect",
+            "content": {
+                "application/json": {
+                    "example": {"detail": "Invalid username or password"}
+                }
+            }
+        }
     }
 )
 async def login_for_access_token(
@@ -86,8 +109,15 @@ async def login_for_access_token(
     response_model=UserResponse,
     summary="Current user info",
     responses={
-        200: {"description": "Данные пользователя"},
-        401: {"description": "Не авторизован"},
+        200: {"description": "User data"},
+        401: {
+            "description": "Not authorized",
+            "content": {
+                "application/json": {
+                    "example": {"detail": "Not authorized"}
+                }
+            }
+        }
     }
 )
 async def read_users_me(

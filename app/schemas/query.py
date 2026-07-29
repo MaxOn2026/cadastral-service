@@ -88,3 +88,15 @@ class HistoryResponse(BaseModel):
             }
         }
     }
+
+class ResultResponse(BaseModel):
+    """Ответ после эмуляции сервера"""
+    result: bool
+
+    model_config = {
+        'json_schema_extra': {
+            'example': {
+                'result': True,
+            }
+        }
+    }

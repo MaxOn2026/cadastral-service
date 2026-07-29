@@ -21,7 +21,7 @@ router = APIRouter(
 @router.post(
     '/',
     response_model=QueryResponse,
-    summary='Отправка запроса с кадастровым номером',
+    summary='Processing a query with cadastral number',
     responses={
         200: {
             "description": "Processed query",

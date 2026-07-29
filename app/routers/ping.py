@@ -13,8 +13,16 @@ router = APIRouter(
 )
 
 
-@router.get('/', response_model= ErrorResponse)
-async def ping(response: Response) -> ErrorResponse:
+@router.get(
+    '/',
+    response_model= PingResponse,
+    responses={
+        200: {'description': 'pong'},
+    }
+)
+async def ping(
+        response: Response,
+) -> PingResponse:
     """
     Проверка работоспособности сервера (health-check).
     
