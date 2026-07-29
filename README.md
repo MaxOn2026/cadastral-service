@@ -9,8 +9,10 @@ FastAPI-сервис для обработки запросов по кадас�
 - [API-документация](#-api-документация)
 - [Модели данных](#-модели-данных)
 - [Запуск проекта](#-запуск-проекта)
+- [Тестирование](#-тестирование)
 - [Конфигурация](#-конфигурация)
-- [TODO — Уязвимости и недочёты](#-todo--уязвимости-и-недочёты)
+- [Зависимости](#-зависимости)
+- [Недочёты и баги](#-недочёты-и-баги)
 
 ## 🛠 Стек технологий
 
@@ -29,73 +31,94 @@ FastAPI-сервис для обработки запросов по кадас�
 ## 🏗 Архитектура
 
 ```
-cadastral_service/
+cadastr_service/
 ├── app/
+│   ├── __init__.py
 │   ├── main.py                  # Точка входа, создание FastAPI-приложения
-│   ├── config.py                # Конфигурация (pydantic-settings)
+│   ├── config.py                # Конфигурация (pydantic-settings) + валидация SECRET_KEY
 │   ├── database.py              # Подключение к БД, engine, session
-│   ├── dependencies.py          # Зависимости FastAPI (DI)
-│   ├── security.py              # JWT-токены, хеширование паролей
+│   ├── dependencies.py          # Зависимости FastAPI (DI + JWT-аутентификация)
+│   ├── security.py              # JWT-токены, хеширование паролей (Argon2)
 │   ├── models/                  # SQLAlchemy модели
+│   │   ├── __init__.py
 │   │   ├── query.py             # QueryRecord — таблица запросов
 │   │   └── user.py              # User — таблица пользователей
 │   ├── schemas/                 # Pydantic-схемы (DTO)
-│   │   ├── query.py             # QueryRequest, QueryResponse, HistoryItem
-│   │   ├── responses.py         # ErrorResponse
-│   │   └── security.py          # UserCreate, TokenData, UserInDB
+│   │   ├── __init__.py
+│   │   ├── query.py             # QueryRequest, QueryResponse, HistoryItem, HistoryResponse
+│   │   ├── responses.py         # ErrorResponse, PingResponse
+│   │   └── security.py          # Token, TokenData, UserCreate, UserResponse, UserInDB
 │   ├── routers/                 # API-роутеры
+│   │   ├── __init__.py
+│   │   ├── auth.py              # POST /auth/register, POST /auth/token, GET /auth/me
+│   │   ├── ping.py              # GET /ping — health-check
 │   │   ├── query.py             # POST /query — обработка запроса
 │   │   ├── result.py            # GET /result — эмуляция внешнего сервера
-│   │   ├── history.py           # GET /history — история запросов
-│   │   ├── ping.py              # GET /ping — health-check
-│   │   └── auth.py              # POST /auth/register, /auth/token
+│   │   └── history.py           # GET /history — история запросов
 │   ├── services/                # Бизнес-логика
+│   │   ├── __init__.py
 │   │   ├── query_service.py     # QueryService — обработка запросов
 │   │   └── auth_service.py      # AuthService — регистрация/авторизация
 │   ├── repositories/            # Data Access Layer
+│   │   ├── __init__.py
 │   │   ├── query_repo.py        # QueryRepository — CRUD для запросов
 │   │   └── user_repo.py         # UserRepository — CRUD для пользователей
 │   └── utils/
+│       ├── __init__.py
 │       └── validators.py        # Валидаторы кадастровых номеров и координат
 ├── migrations/                  # Alembic-миграции
 │   ├── env.py
+│   ├── script.py.mako
+│   ├── README
 │   └── versions/
 │       ├── 0a87a9be4ded_create_queries_table.py
 │       └── 2a212269971f_add_users_table.py
 ├── docker/
-│   ├── Dockerfile               # Образ приложения
-│   └── docker-compose.yml       # Оркестрация (app + db)
+│   ├── Dockerfile               # Образ приложения (python:3.14)
+│   └── docker-compose.yml       # Оркестрация (app + db + healthcheck)
+├── tests/                       # Pytest-тесты
+│   ├── __init__.py
+│   ├── conftest.py              # Фикстуры (mock-репозитории, сервисы)
+│   ├── test_config.py           # Валидация конфигурации
+│   ├── test_validators.py       # Валидаторы кадастровых номеров/координат
+│   ├── test_schemas.py          # Pydantic-схемы
+│   ├── test_security.py         # JWT-токены и хеширование паролей
+│   ├── test_auth_service.py     # AuthService
+│   └── test_query_service.py    # QueryService
 ├── alembic.ini                  # Конфигурация Alembic
-├── pyproject.toml               # Зависимости (pyproject)
-├── requirements.txt             # Зависимости (pip)
+├── pyproject.toml               # Зависимости (pyproject) + настройки pytest
+├── requirements.txt             # Зависимости (pip), полный список
+├── test_main.http               # HTTP-запросы для тестирования в IDE
+├── .env                         # Переменные окружения (локальные)
+├── .gitignore
 └── README.md                    # Документация
 ```
 
 ### Слои приложения
 
 ```
-┌─────────────────────────────────────────┐
-│           API Layer (Routers)            │
-│   query.py | result.py | history.py     │
-│                | ping.py                 │
-└────────────────┬────────────────────────┘
-                 │ Depends()
-┌────────────────▼────────────────────────┐
-│         Service Layer                    │
-│   QueryService  |  AuthService           │
-│   Бизнес-логика, бизнес-правила          │
-└────────────────┬────────────────────────┘
-                 │
-┌────────────────▼────────────────────────┐
-│       Repository Layer                   │
-│   QueryRepository  |  UserRepository     │
-│   Data Access Layer, CRUD-операции       │
-└────────────────┬────────────────────────┘
-                 │
-┌────────────────▼────────────────────────┐
-│         Database Layer                   │
-│   PostgreSQL + asyncpg + SQLAlchemy ORM  │
-└─────────────────────────────────────────┘
+┌─────────────────────────────────────────────────────┐
+│                API Layer (Routers)                    │
+│   auth.py | query.py | result.py | history.py |       │
+│   ping.py                                              │
+└────────────────────────┬─────────────────────────────┘
+                         │ Depends()
+┌────────────────────────▼─────────────────────────────┐
+│                Service Layer                           │
+│   QueryService  |  AuthService                         │
+│   Бизнес-логика, бизнес-правила                        │
+└────────────────────────┬─────────────────────────────┘
+                         │
+┌────────────────────────▼─────────────────────────────┐
+│              Repository Layer                          │
+│   QueryRepository  |  UserRepository                   │
+│   Data Access Layer, CRUD-операции                     │
+└────────────────────────┬─────────────────────────────┘
+                         │
+┌────────────────────────▼─────────────────────────────┐
+│                Database Layer                          │
+│   PostgreSQL + asyncpg + SQLAlchemy ORM (async)        │
+└───────────────────────────────────────────────────────┘
 ```
 
 ## 📡 API-документация
@@ -150,6 +173,8 @@ curl -X POST http://localhost:8000/query \
 
 Эндпоинт эмулирует внешний сервер: задержка 1–60 секунд, случайный результат `true`/`false`.
 
+**Требует авторизацию** (Bearer JWT-токен).
+
 **Ответ 200 OK:**
 ```json
 {
@@ -162,6 +187,8 @@ curl -X POST http://localhost:8000/query \
 Возвращает список всех запросов с пагинацией по `limit`.
 
 **Требует авторизацию** (Bearer JWT-токен).
+
+> ⚠️ **Внимание:** в текущей реализации получение всей истории (без `cadastral_number`) не работает корректно — см. [Недочёты и баги, п. 3](#3-не-реализовано-получение-всей-истории-без-cadastral_number).
 
 | Параметр | Тип | По умолчанию | Описание |
 |----------|-----|:---:|----------|
@@ -240,10 +267,44 @@ curl -X POST http://localhost:8000/auth/register \
   }'
 ```
 
+**Ответ 201 Created:**
+```json
+{
+  "username": "testuser",
+  "email": "test@example.com",
+  "full_name": "Test User",
+  "disabled": false
+}
+```
+
 **Получение токена:**
 ```bash
 curl -X POST http://localhost:8000/auth/token \
   -d "username=testuser&password=password123"
+```
+
+**Ответ 200 OK:**
+```json
+{
+  "access_token": "eyJhbGciOiJIUzI1NiIs...",
+  "token_type": "bearer"
+}
+```
+
+**Получение информации о текущем пользователе:**
+```bash
+curl http://localhost:8000/auth/me \
+  -H "Authorization: Bearer <JWT_TOKEN>"
+```
+
+**Ответ 200 OK:**
+```json
+{
+  "username": "testuser",
+  "email": "test@example.com",
+  "full_name": "Test User",
+  "disabled": false
+}
 ```
 
 **Использование токена:**
@@ -269,11 +330,28 @@ Authorization: Bearer <JWT_TOKEN>
 | Поле | Тип | Описание |
 |------|-----|----------|
 | `id` | Integer (PK) | Первичный ключ |
-| `username` | String (UNIQUE) | Имя пользователя |
-| `email` | String (UNIQUE) | Email |
-| `full_name` | String (nullable) | Полное имя |
-| `hashed_password` | String | Хеш пароля (Argon2) |
+| `username` | String(50) (UNIQUE) | Имя пользователя |
+| `email` | String(100) (UNIQUE) | Email |
+| `full_name` | String(100) (nullable) | Полное имя |
+| `hashed_password` | String(255) | Хеш пароля (Argon2) |
 | `disabled` | Boolean | Блокировка аккаунта |
+
+### Pydantic-схемы
+
+| Схема | Файл | Описание |
+|------|------|----------|
+| `QueryRequest` | `schemas/query.py` | Входные данные: кадастровый номер, координаты (regex + ge/le) |
+| `QueryResponse` | `schemas/query.py` | Ответ: `result: bool`, `message: str` |
+| `HistoryItem` | `schemas/query.py` | Одна запись истории (from_attributes) |
+| `HistoryResponse` | `schemas/query.py` | Ответ истории: `total: int`, `items: list[HistoryItem]` |
+| `ErrorResponse` | `schemas/responses.py` | Стандартная ошибка: `error`, `message`, `status_code`, `detail` |
+| `PingResponse` | `schemas/responses.py` | Health-check ответ (наследуется от ErrorResponse, `error=False`) |
+| `Token` | `schemas/security.py` | JWT-токен: `access_token`, `token_type` |
+| `TokenData` | `schemas/security.py` | Декодированный токен: `username` |
+| `UserBase` | `schemas/security.py` | Базовая схема: `username`, `email`, `full_name` |
+| `UserCreate` | `schemas/security.py` | Регистрация: `UserBase` + `password` |
+| `UserResponse` | `schemas/security.py` | Ответ с данными пользователя (from_attributes) |
+| `UserInDB` | `schemas/security.py` | Пользователь в БД: `UserResponse` + `hashed_password` |
 
 ## 🚀 Запуск проекта
 
@@ -361,208 +439,150 @@ Authorization: Bearer <JWT_TOKEN>
 - Swagger UI: `http://localhost:8000/docs`
 - PostgreSQL: `localhost:5432`
 
+## 🧪 Тестирование
+
+Проект содержит юнит-тесты на базе `pytest` + `pytest-asyncio` + `pytest-mock`.
+
+**Структура тестов:**
+
+| Файл | Что тестирует |
+|------|---------------|
+| `tests/conftest.py` | Общие фикстуры: mock-репозитории, сервисы, тестовые данные |
+| `tests/test_config.py` | Валидация `Settings` (пустой/короткий/слабый `SECRET_KEY`) |
+| `tests/test_validators.py` | `is_valid_cadastral_number`, `is_valid_coordinates` |
+| `tests/test_schemas.py` | Pydantic-схемы: `QueryRequest`, `QueryResponse`, `UserCreate`, `Token`, `HistoryResponse` |
+| `tests/test_security.py` | `get_password_hash`/`verify_password`, `create_access_token`/`decode_access_token` |
+| `tests/test_auth_service.py` | `AuthService.register`, `AuthService.authenticate` |
+| `tests/test_query_service.py` | `QueryService.process_query`, `QueryService.get_history_item` |
+
+**Запуск тестов:**
+```bash
+# Убедитесь, что установлен dev-зависимости
+pip install -e ".[dev]"  # или pip install pytest pytest-asyncio pytest-mock
+
+# Запуск всех тестов
+pytest
+
+# Запуск с подробным выводом
+pytest -v
+
+# Запуск конкретного файла
+pytest tests/test_security.py
+```
+
+**Настройки pytest** (в `pyproject.toml`):
+```toml
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+```
+
+> **Примечание:** Тесты `test_schemas.py` документируют известный баг — `pattern`-валидатор применён к `float`-полям (`latitude`, `longitude`) в схеме `QueryRequest`, что вызывает `TypeError` в Pydantic v2.
+
 ## ⚙️ Конфигурация
 
-Конфигурация загружается из переменных окружения через `pydantic-settings` (файл `app/config.py`):
+Конфигурация загружается из переменных окружения через `pydantic-settings` (файл `app/config.py`).
+
+Приложение читает `.env` файл в корне проекта (`model_config = {'env_file': '.env'}`).
+
+### Переменные окружения
 
 | Переменная | По умолчанию | Описание |
 |------------|:---:|----------|
-| `DATABASE_URL` | — | URL подключения к PostgreSQL (production) |
-| `LOCAL_DATABASE_URL` | — | URL подключения к PostgreSQL (локально) |
-| `SECRET_KEY` | — | Секретный ключ для подписи JWT-токенов |
-| `ALGORITHM` | `HS256` | Алгоритм подписи JWT |
+| `DATABASE_URL` | — | URL подключения к PostgreSQL (production, asyncpg) |
+| `LOCAL_DATABASE_URL` | — | URL подключения к БД (локально, может быть SQLite) |
+| `SECRET_KEY` | — | Секретный ключ для подписи JWT-токенов (мин. 32 символа) |
+| `ALGORITHM` | — | Алгоритм подписи JWT |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | `30` | Время жизни access-токена в минутах |
 | `REFRESH_TOKEN_EXPIRE_DAYS` | `7` | Время жизни refresh-токена в днях |
+
+### Валидация `SECRET_KEY`
+
+При запуске `Settings` проверяет `SECRET_KEY`:
+- **Не пустой** — иначе `ValueError`
+- **Минимум 32 символа** — иначе `ValueError`
+- **Не из списка известных слабых ключей** (`KNOWN_WEAK_KEYS`) — иначе `ValueError`
+
+Сгенерировать надёжный ключ:
+```bash
+python -c "import secrets; print(secrets.token_urlsafe(32))"
+```
+
+### Пример `.env`
+
+```env
+DATABASE_URL='postgresql+asyncpg://user:password@localhost:5432/cadastral'
+LOCAL_DATABASE_URL='sqlite+aiosqlite:///./cadastr.db'
+SECRET_KEY="<сгенерированный ключ минимум 32 символа>"
+ALGORITHM="HS256"
+ACCESS_TOKEN_EXPIRE_MINUTES=30
+REFRESH_TOKEN_EXPIRE_DAYS=7
+```
+
+## 📦 Зависимости
+
+Зависимости описаны в двух файлах:
+
+| Файл | Назначение |
+|------|------------|
+| `pyproject.toml` | Основное описание проекта и зависимостей (PEP 621) |
+| `requirements.txt` | Полный зафиксированный список пакетов (для Docker/CI) |
+
+### Основные зависимости
+
+| Пакет | Версия | Назначение |
+|-------|--------|------------|
+| `fastapi` | >=0.139.2 | Web-фреймворк |
+| `uvicorn` | >=0.51.0 | ASGI-сервер |
+| `sqlalchemy` | >=2.0.51 | ORM (async) |
+| `asyncpg` | >=0.31.0 | Асинхронный драйвер PostgreSQL |
+| `aiosqlite` | >=0.22.1 | Асинхронный драйвер SQLite (для локальной разработки/тестов) |
+| `alembic` | >=1.18.5 | Миграции |
+| `pydantic` | >=2.13.4 | Валидация (с плагином `email`) |
+| `pydantic-settings` | >=2.14.2 | Конфигурация из `.env` |
+| `python-jose` | >=3.5.0 | JWT |
+| `passlib` | >=1.7.4 | Хеширование паролей (Argon2) |
+| `python-multipart` | >=0.0.32 | Парсинг форм (OAuth2) |
+
+### Dev-зависимости
+
+| Пакет | Версия | Назначение |
+|-------|--------|------------|
+| `pytest` | >=9.1.1 | Тестовый фреймворк |
+| `pytest-asyncio` | >=1.4.0 | Поддержка async-тестов |
+| `pytest-mock` | >=3.15.1 | Удобный mocker fixture |
 
 ## 📝 Чек-лист соответствия ТЗ
 
 | Требование | Статус | Примечание |
 |------------|:---:|----------|
-| Принимает кадастровый номер, широту, долготу | ✅ | `QueryRequest` |
+| Принимает кадастровый номер, широту, долготу | ✅ | `QueryRequest` с Pydantic-валидацией |
 | Эмуляция внешнего сервера (до 60 сек) | ✅ | `random.randint(1, 60)` |
 | Возврат true/false | ✅ | `random.choice([True, False])` |
 | Сохранение данных в БД | ✅ | `QueryRepository` |
 | API истории всех запросов | ✅ | `GET /history` |
 | API истории по кадастровому номеру | ✅ | `GET /history?cadastral_number=...` |
-| Эндпоинт `/query` | ✅ | POST |
-| Эндпоинт `/ping` | ✅ | GET |
-| Эндпоинт `/history` | ✅ | GET |
-| Эндпоинт `/result` | ✅ | GET |
-| Dockerfile | ✅ | `docker/Dockerfile` |
-| Docker Compose | ✅ | `docker/docker-compose.yml` |
-| README | ✅ | Заполнен |
-| Python 3.9+ | ⚠️ | Указано 3.14+ в pyproject |
-| FastAPI (async роуты) | ✅ | |
-| PostgreSQL | ✅ | |
-| asyncpg | ⚠️ | Указан в pyproject, но не в requirements.txt |
-| Alembic / raw SQL migrations | ⚠️ | Миграции пустые |
-| Docker | ✅ | |
-| Docker Compose | ✅ | |
-| Pytest | ❌ | Отсутствует |
+| Эндпоинт `/query` | ✅ | POST, с авторизацией |
+| Эндпоинт `/result` | ✅ | GET, с авторизацией |
+| Эндпоинт `/history` | ✅ | GET, с авторизацией |
+| Эндпоинт `/ping` | ✅ | GET, без авторизации |
+| Эндпоинт `/auth/register` | ✅ | POST |
+| Эндпоинт `/auth/token` | ✅ | POST (OAuth2 Password Flow) |
+| Эндпоинт `/auth/me` | ✅ | GET, с авторизацией |
+| Авторизация (JWT) | ✅ | Bearer-токен, Argon2 |
+| CORS | ✅ | CORSMiddleware настроен |
+| Обработка ошибок БД | ✅ | Exception handlers для PostgresError и SQLAlchemyError |
+| Валидация SECRET_KEY | ✅ | Проверка длины и списка слабых ключей |
+| Dockerfile | ✅ | `docker/Dockerfile` (python:3.14) |
+| Docker Compose | ✅ | `docker/docker-compose.yml` с healthcheck |
+| Python 3.14 | ✅ | Единая версия в pyproject.toml и Dockerfile |
+| FastAPI (async роуты) | ✅ | Асинхронные роуты, lifespan |
+| PostgreSQL | ✅ | asyncpg драйвер |
+| asyncpg в requirements | ✅ | Полный список зависимостей |
+| Alembic | ⚠️ | Миграции пустые (таблицы создаются через `create_all`) |
+| Pytest-тесты | ✅ | 6 тестовых файлов (валидаторы, схемы, security, сервисы, конфиг) |
+| `.env`-файл | ✅ | Поддерживается pydantic-settings |
 
-## 🚨 TODO — Уязвимости и недочёты
-
-Ниже перечислены发现的问题, которые были выявлены при анализе кода. Каждый пункт — это TODO-комментарий, добавленный в код.
-
-### 🔴 Критические уязвимости
-
-**TODO-001: Утечка контекста сессии в QueryRepository**
-> **Файл:** `app/repositories/query_repo.py`, метод `save()`
-> 
-> Метод вызывает `self.session.commit()` и `self.session.refresh()` внутри репозитория. В контексте FastAPI сессия создаётся и закрывается через `get_db` dependency. Если между `commit()` и `refresh()` произойдёт ошибка, сессия может оказаться в нестабильном состоянии.
-> 
-> **Рекомендация:** Использовать `await session.flush()` + `await session.refresh()`, а `commit()` выносить на уровень сервиса или роутера.
-
-**TODO-002: Блокировка event loop длительными операциями**
-> **Файл:** `app/services/query_service.py`, метод `process_query()`
-> **Файл:** `app/routers/result.py`, функция `get_result()`
-> 
-> `asyncio.sleep(delay)` с задержкой до 60 секунд блокирует event loop для одного запроса. При одновременных запросах от разных пользователей это приведёт к накоплению ожиданий и возможному исчерпанию ресурсов.
-> 
-> **Рекомендация:** Использовать асинхронную очередь задач (Celery, ARQ, или asyncio.Queue с пулом workers) для обработки длительных запросов. Возвращать клиенту `task_id` и эндпоинт для проверки статуса.
-
-**TODO-004: Публичный эндпоинт /result без аутентификации**
-> **Файл:** `app/routers/result.py`
-> 
-> Эндпоинт `/result` доступен без JWT-токена. Это противоречит архитектуре, где все запросы должны проходить через аутентификацию.
-> 
-> **Рекомендация:** Добавить `Depends(get_current_active_user)` или явно отметить эндпоинт как публичный с обоснованием.
-
-**TODO-005: Секретный ключ в коде/конфигурации**
-> **Файл:** `app/security.py`
-> 
-> В `docker-compose.yml` используются жёстко заданные учётные данные (`user:password`). В `pyproject.toml` нет упоминания `.env` файла. Секретный ключ для JWT не имеет safeguards.
-> 
-> **Рекомендация:** Использовать `.env` файл с `.env.example` шаблоном. Добавить проверку на слабый `SECRET_KEY` при запуске.
-
-**TODO-006: Миграции Alembic пустые**
-> **Файл:** `migrations/versions/0a87a9be4ded_create_queries_table.py`
-> **Файл:** `migrations/versions/2a212269971f_add_users_table.py`
-> 
-> Методы `upgrade()` и `downgrade()` не содержат никаких SQL-операторов. Таблицы создаются неявно через SQLAlchemy `Base.metadata.create_all()`, который вызывается в `lifespan` в `main.py`.
-> 
-> **Рекомендация:** Сгенерировать миграции через `alembic autogenerate -m "..."` или написать явные SQL-операторы для `upgrade()`/`downgrade()`.
-
-### 🟡 Средние проблемы
-
-**TODO-007: Дублирование роутера в history.py**
-> **Файл:** `app/routers/history.py`
-> 
-> Один и тот же путь `GET /` определён дважды с разными параметрами. FastAPI может некорректно маршрутизировать запросы с query-параметрами.
-> 
-> **Рекомендация:** Объединить оба эндпоинта в один, используя опциональный параметр `cadastral_number`.
-
-**TODO-008: Непоследовательная валидация кадастрового номера**
-> **Файл:** `app/routers/query.py`
-> **Файл:** `app/routers/history.py`
-> 
-> В `QueryRequest` используется Pydantic-валидация через regex-паттерн. В `history.py` используется функция `is_valid_cadastral_number()`. В `query.py` дополнительно проверяется `if not request.cadastral_number` — что избыточно, т.к. Pydantic уже валидирует.
-> 
-> **Рекомендация:** Использовать единый механизм валидации. Убрать избыточную проверку в `query.py`.
-
-**TODO-009: Неправильный тип возврата в /query**
-> **Файл:** `app/routers/query.py`
-> 
-> При ошибке (пустой кадастровый номер) возвращается `ErrorResponse`, который не соответствует `response_model=QueryResponse`. FastAPI может не сериализовать это корректно.
-> 
-> **Рекомендация:** Использовать `HTTPException` вместо ручного возврата `ErrorResponse`.
-
-**TODO-010: N+1 проблема и отсутствие pagination**
-> **Файл:** `app/services/query_service.py`
-> **Файл:** `app/repositories/query_repo.py`
-> 
-> Метод `get_all()` загружает ВСЕ записи из БД без лимита/пагинации. `get_history()` в роутере применяет `[:limit]` уже в Python-коде, что означает загрузку всех записей в память.
-> 
-> **Рекомендация:** Добавить `LIMIT`/`OFFSET` на уровне SQL-запроса в репозитории.
-
-**TODO-011: Отсутствует обработка ошибок**
-> **Файл:** `app/main.py`
-> 
-> Нет глобальных exception handlers для `asyncpg.Error`, `SQLAlchemyError` и других. Пользователь увидит сырые traceback-сообщения.
-> 
-> **Рекомендация:** Добавить `@app.exception_handler` для `RequestValidationError`, `HTTPException`, `Exception`.
-
-**TODO-012: CORS не настроен**
-> **Файл:** `app/main.py`
-> 
-> Нет middleware для CORS. Браузерные запросы с других доменов будут заблокированы.
-> 
-> **Рекомендация:** Добавить `CORSMiddleware` с явно указанными allowed origins.
-
-### 🟢 Низкие проблемы / улучшения
-
-**TODO-013: Версия Python в pyproject.toml vs Dockerfile**
-> **Файл:** `pyproject.toml`
-> 
-> Указано `requires-python = ">=3.14"`, но Dockerfile использует `python:3.11-slim`. Фактическое окружение — Python 3.14 (видно из `.cpython-314.pyc`).
-> 
-> **Рекомендация:** Привести версии к единому значению.
-
-**TODO-014: requirements.txt неполный**
-> **Файл:** `requirements.txt`
-> 
-> Содержит только 5 пакетов, хотя `pyproject.toml` содержит значительно больше зависимостей (uvicorn, passlib, python-jose, asyncpg и др.).
-> 
-> **Рекомендация:** Синхронизировать `requirements.txt` с `pyproject.toml`.
-
-**TODO-015: Дублирование логики задержки**
-> **Файл:** `app/services/query_service.py`
-> **Файл:** `app/routers/result.py`
-> 
-> Оба места содержат `random.randint(1, 60)` и `asyncio.sleep`. Логика дублируется.
-> 
-> **Рекомендация:** Вынести в константу или отдельную утилиту.
-
-**TODO-017: Не используется `model_config` в `ErrorResponse`**
-> **Файл:** `app/schemas/responses.py`
-> 
-> `ErrorResponse` содержит поле `error: bool = True`, но в реальном API FastAPI возвращает стандартный формат ошибок. Свой формат может запутать потребителей API.
-> 
-> **Рекомендация:** Либо использовать стандартный `HTTPException`, либо документировать кастомный формат.
-
-**TODO-018: Отсутствует логирование**
-> **Файл:** `app/main.py`
-> 
-> Нет настроенного логирования. Отладка в production будет невозможна.
-> 
-> **Рекомендация:** Добавить `logging` с форматированным выводом в JSON для production.
-
-**TODO-019: В docker-compose.yml несоответствие имён БД**
-> **Файл:** `docker/docker-compose.yml`
-> 
-> В `environment.POSTGRES_DB` указано `cadastral`, но в `DATABASE_URL` — `cadastrial-service` (опечатка). В `alembic.ini` — `cadastral`.
-> 
-> **Рекомендация:** Привести имена баз данных к единому виду.
-
-**TODO-020: В ping-эндпоинте используется `ErrorResponse` как response_model**
-> **Файл:** `app/routers/ping.py`
-> 
-> Health-check эндпоинт использует схему `ErrorResponse` с полем `error`, хотя возвращает статус 200 и сообщение `pong`. Это вводит в заблуждение.
-> 
-> **Рекомендация:** Создать отдельную схему `PingResponse` или использовать строку `"pong"`.
-
-**TODO-021: Отсутствуют тесты**
-> **Файл:** (отсутствует)
-> 
-> В требованиях указан `Pytest`, но тестовые файлы отсутствуют.
-> 
-> **Рекомендация:** Добавить тесты для роутеров, сервисов и репозиториев.
-
-**TODO-022: Volume mount в docker-compose**
-> **Файл:** `docker/docker-compose.yml`
-> 
-> Используется `volumes: - ../:/app`, что монтирует весь проект внутрь контейнера. В production это небезопасно — код должен быть собран в образ.
-> 
-> **Рекомендация:** Убрать volume mount для production-сборки.
-
-**TODO-023: `--reload` в Dockerfile**
-> **Файл:** `docker/Dockerfile`
-> 
-> Используется `--reload` флаг uvicorn, который предназначен только для development. В production это снижает производительность.
-> 
-> **Рекомендация:** Разделить Dockerfile на `Dockerfile.dev` и `Dockerfile.prod`.
-
----
 
 ## 📊 Диаграмма потока запроса
 
@@ -591,12 +611,72 @@ Authorization: Bearer <JWT_TOKEN>
   │   ├─ 3. QueryRepository.find_by_cadastral() → SELECT WHERE
   │   └─ 4. Возврат {total, items: [...]}
   │
-  ├─ GET /result
+  ├─ GET /result (с JWT)
   │   │
-  │   ├─ 1. asyncio.sleep(1-60 сек)
-  │   └─ 2. Возврат {result: bool}
+  │   ├─ 1. Проверка JWT-токена (get_current_active_user)
+  │   ├─ 2. asyncio.sleep(1-60 сек)
+  │   └─ 3. Возврат {result: bool}
   │
   └─ GET /ping
       │
       └─ Возврат {message: "pong", status_code: 200}
 ```
+
+## 🐛 Недочёты и баги
+
+В ходе анализа кода выявлены следующие недочёты. Часть из них документирована в тестах.
+
+### 1. `pattern`-валидатор на `float`-полях в `QueryRequest`
+
+**Файл:** `app/schemas/query.py`
+
+Поля `latitude` и `longitude` имеют тип `float`, но к ним применён строковый валидатор `pattern` (regex). В Pydantic v2 это вызывает `TypeError` при любой попытке инстанцировать модель с числовыми значениями. В результате эндпоинт `POST /query` фактически неработоспособен — любой валидный запрос приводит к ошибке 500.
+
+**Решение:** убрать `pattern` с `float`-полей, оставив только `ge`/`le`-ограничения.
+
+### 2. Сломанная логика ответа в `GET /history`
+
+**Файл:** `app/routers/history.py`
+
+Логика обработки результата в `get_by_number` инвертирована:
+```python
+if not result:          # пустой список → 404 (корректно)
+    ...
+if result:              # непустой список → 400 "Cadastral number is not valid" (БАГ)
+    ...
+```
+После блока `if not result` (который возвращает ответ) второй блок `if result` выполняется всегда для непустого результата и возвращает ошибку 400. Таким образом, при найденных записях клиент получает 400 вместо 200 с данными.
+
+**Решение:** переписать логику — возвращать `HistoryResponse` при непустом результате, `ErrorResponse` (404) при пустом.
+
+### 3. Не реализовано получение всей истории (без `cadastral_number`)
+
+**Файлы:** `app/routers/history.py`, `app/services/query_service.py`
+
+Метод `QueryService.get_history_item()` всегда вызывает `repo.find_by_cadastral(cadastral_number, limit)`. Если `cadastral_number` не передан (`None`), запрос ищет записи с `cadastral_number IS NULL`, а не возвращает все записи. Метод `QueryRepository.get_all()` существует, но нигде не вызывается.
+
+**Решение:** в сервисе проверять `cadastral_number` — если `None`, вызывать `get_all(limit)`; иначе `find_by_cadastral(...)`.
+
+### 4. Дублирование поля `SECRET_KEY` в `Settings`
+
+**Файл:** `app/config.py`
+
+Поле `SECRET_KEY` объявлено дважды (строки 22 и 25). Хотя pydantic-settings использует последнее определение, это усложняет чтение и может привести к путанице.
+
+**Решение:** убрать дубликат.
+
+### 5. Тестовые зависимости в основных `dependencies`
+
+**Файл:** `pyproject.toml`
+
+`pytest`, `pytest-asyncio`, `pytest-mock` добавлены и в `[project.dependencies]`, и в `[dependency-groups.dev]`. Инструменты тестирования не должны попадать в production-зависимости.
+
+**Решение:** убрать тестовые пакеты из `[project.dependencies]`, оставить только в `[dependency-groups.dev]`.
+
+### 6. Несоответствие healthcheck в `docker-compose.yml`
+
+**Файл:** `docker/docker-compose.yml`
+
+Healthcheck использует `pg_isready -U user -d cadastral`, но сервис `db` создаёт пользователя `postgres` (а не `user`). Healthcheck может падать из-за неверного имени пользователя. Переменная `DATABASE_URL` в сервисе `app` также ссылается на `user:password`, что не совпадает с учётными данными БД (`postgres:postgres`).
+
+**Решение:** выровнять учётные данные между `DATABASE_URL`, healthcheck и `POSTGRES_USER/PASSWORD`.

@@ -60,8 +60,9 @@ class HistoryItem(BaseModel):
     created_at: datetime
     result: bool
 
-    class Config:
-        from_attributes = True
+    model_config = {
+        'from_attributes': True
+    }
 
 
 class HistoryResponse(BaseModel):

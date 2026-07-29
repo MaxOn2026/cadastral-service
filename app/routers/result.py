@@ -23,7 +23,7 @@ async def get_result(current_user=Depends(get_current_active_user)):
     
     Возвращает случайный результат (True/False) с задержкой 1-60 секунд.
     
-    Эндпоинт НЕ требует авторизации.
+    Требует авторизацию через JWT-токен.
     
     Returns:
         Словарь с результатом запроса.

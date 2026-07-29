@@ -6,7 +6,7 @@ SQLAlchemy модель для записей кадастровых запро�
 
 from datetime import datetime, UTC
 
-from sqlalchemy import func
+from sqlalchemy import func, String
 from sqlalchemy.orm import declarative_base, Mapped, mapped_column
 
 Base = declarative_base()
@@ -23,7 +23,7 @@ class QueryRecord(Base):
     __tablename__ = 'query_record'
 
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
-    cadastral_number: Mapped[str] = mapped_column(max_length=15, nullable=False)
+    cadastral_number: Mapped[str] = mapped_column(String(15), nullable=False)
     longitude: Mapped[float] = mapped_column()
     latitude: Mapped[float] = mapped_column()
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
