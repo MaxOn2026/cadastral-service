@@ -1,9 +1,50 @@
 # Test your FastAPI endpoints
+# Cadastral Service API
 
-GET http://127.0.0.1:8000/
+### Health-check
+GET http://127.0.0.1:8000/ping/
 Accept: application/json
-###
 
-GET http://127.0.0.1:8000/hello/User
-Accept: application/json
-###
+### Register user
+POST http://127.0.0.1:8000/auth/register
+Content-Type: application/json
+
+{
+  "username": "testuser",
+  "email": "test@example.com",
+  "full_name": "Test User",
+  "password": "password123"
+}
+
+### Get JWT token
+POST http://127.0.0.1:8000/auth/token
+Content-Type: application/x-www-form-urlencoded
+
+username=testuser&password=password123
+
+### Get current user info
+GET http://127.0.0.1:8000/auth/me
+Authorization: Bearer <TOKEN>
+
+### Send query
+POST http://127.0.0.1:8000/query/
+Content-Type: application/json
+Authorization: Bearer <TOKEN>
+
+{
+  "cadastral_number": "77:01:0001001:1234",
+  "longitude": 37.6173,
+  "latitude": 55.7558
+}
+
+### Get result (external server emulation)
+GET http://127.0.0.1:8000/result/
+Authorization: Bearer <TOKEN>
+
+### Get history (all records)
+GET http://127.0.0.1:8000/history/?limit=50
+Authorization: Bearer <TOKEN>
+
+### Get history (by cadastral number)
+GET http://127.0.0.1:8000/history/?cadastral_number=77:01:0001001:1234&limit=20
+Authorization: Bearer <TOKEN>
