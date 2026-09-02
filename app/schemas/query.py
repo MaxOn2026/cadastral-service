@@ -5,15 +5,12 @@ Pydantic-схемы для запросов кадастровых данных.
 """
 
 from datetime import datetime
-from pydantic import BaseModel, Field
+import re
+from pydantic import BaseModel, Field, field_validator
 
 
 class QueryRequest(BaseModel):
-    """
-    Входные данные для кадастрового запроса.
-    
-    Содержит кадастровый номер и координаты для проверки.
-    """
+    """Входные данные для кадастрового запроса."""
     cadastral_number: str = Field(
         pattern=r'^\d{2}:\d{2}:\d{5,9}:\d{2,3}$',
         description="cadastral number, example: 77:01:0001001:1234",
@@ -21,17 +18,29 @@ class QueryRequest(BaseModel):
         max_length=50
     )
     longitude: float = Field(
-        pattern=r'^-?(?:180|[1]?\d{1,2})(?:\.\d+)?$',
         ge=-180,
         le=180,
         description="longitude, example: 37.6173",
     )
     latitude: float = Field(
-        pattern=r'^-?(?:90|[1-8]?\d)(?:\.\d+)?$',
         ge=-90,
         le=90,
         description="latitude, example: 55.7558",
     )
+
+    @field_validator('longitude')
+    @classmethod
+    def validate_longitude(cls, v: float) -> float:
+        if not re.match(r'^-?(?:180|[1]?\d{1,2})(?:\.\d+)?$', str(v)):
+            raise ValueError('longitude must be in format like 37.6173')
+        return v
+
+    @field_validator('latitude')
+    @classmethod
+    def validate_latitude(cls, v: float) -> float:
+        if not re.match(r'^-?(?:90|[1-8]?\d)(?:\.\d+)?$', str(v)):
+            raise ValueError('latitude must be in format like 55.7558')
+        return v
 
 
 class QueryResponse(BaseModel):

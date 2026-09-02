@@ -69,21 +69,21 @@ async def get_by_number(
     Returns:
         История запросов по кадастровому номеру / всей истории(с учетом лимита).
     """
-    result = await service.get_history_item(cadastral_number, limit)
-
-    if not result:
-        response.status_code = status.HTTP_404_NOT_FOUND
-        return ErrorResponse(
-            message='Records not found',
-            status_code=404
-        )
-
     if cadastral_number and not is_valid_cadastral_number(cadastral_number)[0]:
         response.status_code = status.HTTP_400_BAD_REQUEST
         return ErrorResponse(
-            message='Cadastral number is not valid',
-            status_code=400
-        )
+        message='Cadastral number is not valid',
+        status_code=400
+    )
+    result = await service.get_history_item(cadastral_number, limit)
+
+    if not result:
+            response.status_code = status.HTTP_404_NOT_FOUND
+            return ErrorResponse(
+            message='Records not found',
+            status_code=404
+            )
+
 
     response.status_code = status.HTTP_200_OK
     return HistoryResponse(total=len(result), items=result)
