@@ -1,9 +1,10 @@
-FROM python:3.14-slim
+FROM python:3.12-slim
 
 WORKDIR /app
 
 # Установка uv
-RUN pip install uv
+RUN curl -LsSf https://astral.sh/uv/install.sh | sh
+ENV PATH="/root/.local/bin:$PATH"
 
 # Копирование и установка зависимостей с кэшированием
 COPY requirements.txt .

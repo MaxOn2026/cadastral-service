@@ -7,9 +7,9 @@ SQLAlchemy модель для записей кадастровых запро�
 from datetime import datetime, UTC
 
 from sqlalchemy import func, String
-from sqlalchemy.orm import declarative_base, Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column
 
-Base = declarative_base()
+from app.models import Base
 
 
 class QueryRecord(Base):

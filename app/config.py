@@ -4,22 +4,31 @@
 Загружает переменные окружения из .env файла через pydantic-settings.
 Все параметры доступны через глобальный объект settings.
 """
+
 from pydantic import model_validator
 from pydantic_settings import BaseSettings
 
 KNOWN_WEAK_KEYS = {
-    "secret", "changeme", "your-secret-key", "supersecret",
-    "mysecret", "key", "secretkey", "your-secret-key-goes-here",
-    "change-me-immediately", "replace-me", "your secret key",
+    "secret",
+    "changeme",
+    "your-secret-key",
+    "supersecret",
+    "mysecret",
+    "key",
+    "secretkey",
+    "your-secret-key-goes-here",
+    "change-me-immediately",
+    "replace-me",
+    "your secret key",
 }
+
 
 class Settings(BaseSettings):
     """
     Параметры конфигурации приложения.
-    
+
     Загружаются из .env файла и переменных окружения.
     """
-    SECRET_KEY: str
 
     DATABASE_URL: str
     LOCAL_DATABASE_URL: str
@@ -29,7 +38,7 @@ class Settings(BaseSettings):
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
 
     model_config = {
-        'env_file': '.env',
+        "env_file": ".env",
     }
 
     @model_validator(mode="after")
@@ -44,9 +53,9 @@ class Settings(BaseSettings):
             )
         if key.lower() in KNOWN_WEAK_KEYS:
             raise ValueError(
-                f"SECRET_KEY использует стандартное/известное значение. "
-                f"Сгенерируйте уникальный ключ, например: "
-                f"`python -c \"import secrets; print(secrets.token_urlsafe(32))\"`"
+                "SECRET_KEY использует стандартное/известное значение. "
+                "Сгенерируйте уникальный ключ, например: "
+                '`python -c "import secrets; print(secrets.token_urlsafe(32))"`'
             )
         return self
 

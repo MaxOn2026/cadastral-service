@@ -4,10 +4,10 @@ SQLAlchemy модель для пользователей.
 Описывает таблицу users для хранения учётных записей.
 """
 
-from sqlalchemy import Column, Integer, String, Boolean
-from sqlalchemy.orm import declarative_base, Mapped, mapped_column
+from sqlalchemy import String
+from sqlalchemy.orm import Mapped, mapped_column
 
-Base = declarative_base()
+from app.models import Base
 
 
 class User(Base):
